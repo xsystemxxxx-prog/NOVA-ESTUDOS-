@@ -1,111 +1,120 @@
-// NOVA ESTUDOS — painel flutuante de tutoria para Khan Academy / Chrome Android
+// NOVA ESTUDOS v2.0 — bookmarklet UI / Chrome Android / Khan Academy
 (() => {
   const ID = "nova-estudos-root";
   document.getElementById(ID)?.remove();
+  document.getElementById("nova-estudos-theme")?.remove();
 
+  const store = {
+    get(k, d=false) { try { const v=localStorage.getItem("nova:"+k); return v===null?d:v==="1"; } catch { return d; } },
+    set(k,v) { try { localStorage.setItem("nova:"+k,v?"1":"0"); } catch {} }
+  };
   const root = document.createElement("div");
   root.id = ID;
   root.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none";
-  const shadow = root.attachShadow({ mode: "open" });
-
+  const shadow = root.attachShadow({mode:"open"});
   shadow.innerHTML = `
-    <style>
-      *{box-sizing:border-box}
-      .panel{pointer-events:auto;position:fixed;top:12px;right:10px;width:min(360px,calc(100vw - 20px));max-height:calc(100dvh - 24px);overflow:auto;background:#101010;color:#f4f4f4;border:1px solid #454545;border-top:4px solid #ed202b;border-radius:14px;font:14px Arial,sans-serif;box-shadow:0 12px 40px #000b}
-      header{position:sticky;top:0;z-index:2;background:#101010;padding:12px;border-bottom:1px solid #333;display:flex;align-items:center;justify-content:space-between;gap:8px}
-      .logo{font-size:18px;font-weight:900;letter-spacing:.5px}.logo span{color:#f02a35}.tag{font-size:10px;color:#999;letter-spacing:1.2px;margin-top:3px}
-      button{border:0;border-radius:8px;padding:10px 12px;background:#e51d2a;color:white;font-weight:700;font-size:13px;cursor:pointer}
-      button.alt{background:#282828;border:1px solid #444;color:#eee}
-      button:disabled{opacity:.5}
-      .min{background:#282828;border:1px solid #555;padding:7px 10px}
-      main{padding:12px;display:grid;gap:10px}
-      .card{padding:11px;background:#191919;border:1px solid #333;border-radius:10px}
-      .label{font-size:11px;font-weight:800;color:#f0444d;letter-spacing:1px;margin-bottom:8px}
-      label{display:block;color:#bbb;font-size:12px;margin:8px 0 5px}
-      input,textarea{width:100%;padding:10px;border-radius:7px;border:1px solid #454545;background:#090909;color:#fff;font:13px Arial;outline:none}
-      textarea{min-height:100px;resize:vertical;line-height:1.45}
-      input:focus,textarea:focus{border-color:#ef2934}
-      .row{display:flex;gap:8px}.row>*{flex:1}
-      .small{font-size:11px;color:#999;line-height:1.45;margin-top:7px}
-      #status{font-size:12px;color:#bbb;line-height:1.45;white-space:pre-wrap}
-      #answer{white-space:pre-wrap;line-height:1.5;font-size:13px;max-height:280px;overflow:auto;margin-top:8px}
-      footer{text-align:center;color:#777;font-size:10px;padding:9px;border-top:1px solid #333}
-      .bubble{pointer-events:auto;position:fixed;right:12px;bottom:22%;border:1px solid #ff626b;background:#111;color:#fff;border-radius:999px;padding:12px 16px;font:bold 13px Arial;box-shadow:0 5px 22px #000b}
-      [hidden]{display:none!important}
-    </style>
-    <section class="panel" id="panel" role="dialog" aria-label="NOVA ESTUDOS">
-      <header>
-        <div><div class="logo">NOVA <span>ESTUDOS</span></div><div class="tag">TUTOR FLUTUANTE · RED EDITION</div></div>
-        <button class="min" id="minimize" aria-label="Recolher painel">—</button>
-      </header>
-      <main>
-        <div class="card">
-          <div class="label">CONEXÃO COM IA</div>
-          <label for="api">OpenRouter API Key</label><input id="api" type="password" autocomplete="off" placeholder="sk-or-v1-...">
-          <label for="model">Modelo</label><input id="model" value="openrouter/free" autocomplete="off">
-          <div class="small">A chave fica somente nesta aba e não é enviada ao GitHub. Não reutilize uma chave que já foi exposta.</div>
-        </div>
-        <div class="card">
-          <div class="label">QUESTÃO ATUAL</div>
-          <textarea id="question" placeholder="Toque em Detectar questão para ler o exercício aberto nesta página."></textarea>
-          <div class="row" style="margin-top:9px"><button class="alt" id="detect">Detectar questão</button><button id="explain">Explicar</button></div>
-          <div class="small">A detecção lê o texto visível da página. Confira se capturou o enunciado correto antes de enviar.</div>
-        </div>
-        <div class="card">
-          <div class="label">EXPLICAÇÃO E RACIOCÍNIO</div><div id="status">Painel pronto. Detecte a questão atual para começar.</div><div id="answer"></div>
-          <div class="row" style="margin-top:10px"><button class="alt" id="copy">Copiar explicação</button><button class="alt" id="clear">Limpar</button></div>
-        </div>
-        <div class="card"><div class="label">NAVEGAÇÃO</div><div class="small">O painel não bloqueia a página e pode ser recolhido na bolha NOVA. A navegação entre páginas completas pode exigir executar o favorito novamente. O tutor explica os exercícios, mas não marca respostas nem conclui atividades automaticamente.</div></div>
-      </main>
-      <footer>NOVA ESTUDOS · build 1.1</footer>
-    </section>
-    <button class="bubble" id="restore" hidden>NOVA ESTUDOS</button>
-  `;
-
+  <style>
+    *{box-sizing:border-box}
+    .launcher{pointer-events:auto;position:fixed;top:10px;right:10px;z-index:2;background:#101010;color:#fff;border:1px solid #d51e2a;border-radius:10px;padding:9px 13px;font:800 14px Arial;box-shadow:0 4px 18px #0008}
+    .launcher b{color:#ef2633}
+    .panel{pointer-events:auto;position:fixed;top:54px;right:10px;width:min(290px,calc(100vw - 20px));max-height:calc(100dvh - 68px);overflow:auto;background:#101010;color:#eee;border:1px solid #444;border-top:3px solid #e51f2b;border-radius:12px;box-shadow:0 12px 35px #000b;font:13px Arial}
+    header{position:sticky;top:0;background:#101010;padding:10px 12px;border-bottom:1px solid #333;display:flex;justify-content:space-between;align-items:center;z-index:1}
+    .brand{font-weight:900;font-size:16px}.brand span{color:#ef2633}.ver{font-size:9px;color:#999;letter-spacing:1px;margin-top:3px}
+    button{font:700 12px Arial;border:1px solid #444;border-radius:7px;padding:8px 10px;background:#292929;color:#eee}
+    button.primary{background:#df1f2c;border-color:#df1f2c;color:#fff}
+    main{padding:10px;display:grid;gap:9px}
+    .section{border:1px solid #333;border-radius:9px;padding:9px;background:#191919}
+    .heading{font-size:10px;font-weight:900;color:#f04a53;letter-spacing:1px;margin-bottom:7px}
+    .toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #2b2b2b}
+    .toggle:last-child{border:0}.toggle small{display:block;color:#999;font-size:10px;margin-top:2px}
+    input[type=checkbox]{accent-color:#e51f2b;width:18px;height:18px}
+    input[type=password],input[type=text],textarea{width:100%;border:1px solid #444;border-radius:7px;padding:9px;background:#080808;color:#fff;font:12px Arial}
+    textarea{min-height:72px;resize:vertical}
+    .row{display:flex;gap:7px}.row>*{flex:1}
+    #status{font-size:11px;color:#aaa;line-height:1.4;white-space:pre-wrap}
+    #answer{font-size:12px;line-height:1.45;white-space:pre-wrap;max-height:190px;overflow:auto;margin-top:7px}
+    footer{text-align:center;color:#777;font-size:9px;padding:8px;border-top:1px solid #333}
+    [hidden]{display:none!important}
+  </style>
+  <button class="launcher" id="launcher">NOVA <b>ESTUDOS</b> ▾</button>
+  <section class="panel" id="panel" role="dialog" aria-label="NOVA ESTUDOS">
+    <header><div><div class="brand">NOVA <span>ESTUDOS</span></div><div class="ver">ACADEMY CONTROL · RED/BLACK · 2.0</div></div><button id="min">—</button></header>
+    <main>
+      <div class="section"><div class="heading">PERSONALIZAÇÃO</div>
+        <div class="toggle"><div>Tema vermelho/preto<small>Aplica cores na página Khan Academy</small></div><input id="theme" type="checkbox"></div>
+        <div class="toggle"><div>Modo foco<small>Reduz distrações visuais</small></div><input id="focus" type="checkbox"></div>
+        <div class="toggle"><div>Ocultar vídeos<small>Esconde players; não registra como assistidos</small></div><input id="hidevideo" type="checkbox"></div>
+      </div>
+      <div class="section"><div class="heading">TUTOR AUTOMÁTICO</div>
+        <label style="display:block;color:#aaa;font-size:11px;margin-bottom:5px">OpenRouter API Key</label>
+        <input id="api" type="password" placeholder="sk-or-v1-..." autocomplete="off">
+        <label style="display:block;color:#aaa;font-size:11px;margin:8px 0 5px">Modelo</label>
+        <input id="model" type="text" value="openrouter/free">
+        <div class="toggle"><div>Detectar questão automaticamente<small>Observa a questão visível e prepara o tutor</small></div><input id="autodetect" type="checkbox"></div>
+        <textarea id="question" placeholder="Questão detectada ou texto selecionado..."></textarea>
+        <div class="row" style="margin-top:7px"><button id="capture">Capturar</button><button class="primary" id="solve">Explicar</button></div>
+        <div id="status" style="margin-top:8px">Painel pronto.</div><div id="answer"></div>
+      </div>
+      <div class="section"><div class="heading">ATALHOS</div>
+        <div class="row"><button id="next">Próxima etapa</button><button id="top">Topo da página</button></div>
+        <div style="font-size:10px;color:#999;line-height:1.4;margin-top:7px">Próxima etapa aciona um botão de continuação encontrado na página. Não envia respostas nem falsifica conclusão.</div>
+      </div>
+    </main>
+    <footer>NOVA ESTUDOS · v2.0 · menu recolhível</footer>
+  </section>`;
   document.documentElement.appendChild(root);
-  const $ = id => shadow.getElementById(id);
-  $("minimize").onclick = () => { $("panel").hidden = true; $("restore").hidden = false; };
-  $("restore").onclick = () => { $("restore").hidden = true; $("panel").hidden = false; };
-  $("detect").onclick = () => {
-    const selected = String(window.getSelection?.() || "").trim();
-    const main = document.querySelector("main") || document.querySelector('[role="main"]') || document.body;
-    const pageText = (selected || main.innerText || document.body.innerText || "").trim();
-    if (!pageText) { $("status").textContent = "Não encontrei texto visível nesta página."; return; }
-    $("question").value = pageText.slice(0, 10000);
-    $("status").textContent = selected ? "Texto selecionado capturado." : "Texto da página capturado. Confira o enunciado antes de explicar.";
+  const $=id=>shadow.getElementById(id);
+  const pageStyle=document.createElement("style"); pageStyle.id="nova-estudos-theme";
+  pageStyle.textContent=`
+    html.nova-red body{background:#101010!important;color:#eee!important}
+    html.nova-red header,html.nova-red nav,html.nova-red [role=navigation]{background:#111!important;color:#eee!important}
+    html.nova-red a{color:#ff555e!important}
+    html.nova-red button:not(#nova-estudos-root button){border-color:#a71924!important}
+    html.nova-red [role=progressbar]>div{background:#e51f2b!important}
+    html.nova-focus aside,html.nova-focus [role=complementary]{display:none!important}
+    html.nova-hide-video video,html.nova-hide-video iframe[src*="youtube"],html.nova-hide-video iframe[src*="vimeo"]{visibility:hidden!important;max-height:0!important}
+  `;
+  document.head.appendChild(pageStyle);
+  const setClass=(name,on)=>document.documentElement.classList.toggle(name,on);
+  ["theme","focus","hidevideo","autodetect"].forEach(k=>{ $(k).checked=store.get(k); });
+  setClass("nova-red",$("theme").checked);setClass("nova-focus",$("focus").checked);setClass("nova-hide-video",$("hidevideo").checked);
+  ["theme","focus","hidevideo"].forEach(k=>$(k).addEventListener("change",()=>{store.set(k,$(k).checked);setClass(k==="theme"?"nova-red":k==="focus"?"nova-focus":"nova-hide-video",$(k).checked)}));
+  $("autodetect").addEventListener("change",()=>store.set("autodetect",$("autodetect").checked));
+  const close=()=>{$("panel").hidden=true;$("launcher").textContent="NOVA ESTUDOS ▴"};
+  const open=()=>{$("panel").hidden=false;$("launcher").innerHTML='NOVA <b>ESTUDOS</b> ▾'};
+  $("min").onclick=close;$("launcher").onclick=()=> $("panel").hidden?open():close();
+  const getQuestion=()=>{
+    const sel=String(window.getSelection?.()||"").trim();
+    if(sel)return sel.slice(0,7000);
+    const candidates=[...document.querySelectorAll("main,[role=main],.perseus-renderer,[data-testid]")];
+    const texts=candidates.map(e=>(e.innerText||"").trim()).filter(t=>t.length>25&&t.length<7000);
+    return (texts.sort((a,b)=>a.length-b.length)[0]||"").slice(0,7000);
   };
-  $("clear").onclick = () => { $("question").value = ""; $("answer").textContent = ""; $("status").textContent = "Campos limpos."; };
-  $("copy").onclick = async () => {
-    try { await navigator.clipboard.writeText($("answer").textContent); $("status").textContent = "Explicação copiada."; }
-    catch { $("status").textContent = "Cópia indisponível neste navegador."; }
+  $("capture").onclick=()=>{const q=getQuestion();$("question").value=q;$("status").textContent=q?"Questão capturada. Confira o enunciado.":"Não encontrei uma questão. Selecione o texto e tente novamente.";};
+  $("solve").onclick=async()=>{
+    const key=$("api").value.trim(),q=$("question").value.trim();
+    if(!key){$("status").textContent="Insira sua chave OpenRouter.";return}
+    if(!q){$("question").value=getQuestion();$("status").textContent="Questão capturada. Toque em Explicar novamente.";return}
+    $("solve").disabled=true;$("status").textContent="Analisando questão...";$("answer").textContent="";
+    try{
+      const r=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json","HTTP-Referer":location.origin,"X-Title":"NOVA ESTUDOS"},body:JSON.stringify({model:$("model").value.trim()||"openrouter/free",temperature:.2,messages:[{role:"system",content:"Você é o tutor NOVA ESTUDOS. Responda em português brasileiro. Identifique o enunciado, explique o raciocínio e demonstre cálculos. Dê uma resposta sugerida com justificativa para o estudante conferir. Ignore menus e textos irrelevantes. Se faltar informação, diga o que falta."},{role:"user",content:q}]})});
+      const d=await r.json();if(!r.ok)throw Error(d.error?.message||"HTTP "+r.status);
+      $("answer").textContent=d.choices?.[0]?.message?.content||"Sem resposta do modelo.";$("status").textContent="Explicação pronta.";
+    }catch(e){$("status").textContent="Falha: "+e.message}finally{$("solve").disabled=false}
   };
-  $("explain").onclick = async () => {
-    const key = $("api").value.trim();
-    const question = $("question").value.trim();
-    const model = $("model").value.trim() || "openrouter/free";
-    if (!key) { $("status").textContent = "Insira sua chave OpenRouter."; return; }
-    if (!question) { $("status").textContent = "Toque em Detectar questão primeiro."; return; }
-    $("explain").disabled = true; $("explain").textContent = "Analisando...";
-    $("status").textContent = "Consultando o tutor..."; $("answer").textContent = "";
-    try {
-      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json", "HTTP-Referer": location.origin, "X-Title": "NOVA ESTUDOS" },
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: "system", content: "Você é o tutor do NOVA ESTUDOS. Responda em português brasileiro. Identifique o exercício dentro do texto fornecido, ignore menus e conteúdo irrelevante da página. Explique o raciocínio passo a passo, mostre cálculos quando houver e indique a resposta provável com justificativa para o estudante conferir e registrar por conta própria. Se o enunciado estiver incompleto, peça somente o trecho que falta. Não afirme que marcou ou concluiu a atividade." },
-            { role: "user", content: question }
-          ],
-          temperature: 0.2
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) throw Error(data?.error?.message || "HTTP " + res.status);
-      const answer = data?.choices?.[0]?.message?.content;
-      if (!answer) throw Error("O modelo não retornou resposta.");
-      $("answer").textContent = answer; $("status").textContent = "Explicação recebida.";
-    } catch (e) { $("status").textContent = "Erro: " + (e.message || String(e)); }
-    finally { $("explain").disabled = false; $("explain").textContent = "Explicar"; }
+  $("next").onclick=()=>{
+    const els=[...document.querySelectorAll("button,a,[role=button]")];
+    const b=els.find(e=>/próxima|continuar|avançar|next/i.test((e.innerText||e.getAttribute("aria-label")||"").trim())&&e.offsetParent!==null);
+    if(b)b.click();else $("status").textContent="Não encontrei um botão de próxima etapa nesta tela.";
   };
+  $("top").onclick=()=>window.scrollTo({top:0,behavior:"smooth"});
+  if($("autodetect").checked){
+    let last="";
+    const observer=new MutationObserver(()=>{
+      const q=getQuestion();
+      if(q&&q!==last){last=q;$("question").value=q;$("status").textContent="Nova questão detectada. Toque em Explicar para receber a resolução.";}
+    });
+    observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+    root.addEventListener("DOMNodeRemoved",()=>observer.disconnect(),{once:true});
+  }
 })();
