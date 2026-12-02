@@ -1,0 +1,7 @@
+(function(){const N=window.NOVA_ESTUDOS;
+N.solve=async()=>{const q=N.$("question").value.trim();if(!q){N.toast("Leia ou cole uma questão primeiro.");return}if(!N.apiKey){N.toast("Para resolver questões abertas, configure uma chave OpenRouter opcional.");return}
+const btn=N.$("solve"),out=N.$("answer");btn.disabled=true;out.classList.remove("hidden");out.textContent="Analisando e conferindo…";N.toast("Consultando o tutor de IA…");
+try{const r=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+N.apiKey,"Content-Type":"application/json","HTTP-Referer":location.origin,"X-Title":"NOVA ESTUDOS"},body:JSON.stringify({model:N.model,temperature:0,messages:[{role:"system",content:"Você é o tutor do NOVA ESTUDOS. Responda em português. Explique o enunciado, mostre o raciocínio passo a passo, resolva com cuidado e faça uma verificação independente quando possível. Se houver alternativas, compare-as e explique qual parece correta, sem interagir com o site, selecionar ou enviar respostas. Se o texto estiver incompleto, peça o trecho ausente. Não invente certezas."},{role:"user",content:q}]})});
+const data=await r.json();if(!r.ok)throw Error(data?.error?.message||"HTTP "+r.status);const answer=data?.choices?.[0]?.message?.content;if(!answer)throw Error("Resposta vazia");out.textContent=answer;N.toast("Explicação pronta. Confira o raciocínio.");}
+catch(e){out.textContent="";N.toast("Falha no tutor: "+e.message)}finally{btn.disabled=false}};
+})();
