@@ -1,4 +1,4 @@
-/* NOVA MAX 3.0 — independent study companion
+/* NOVA MAX 3.1 — automatic exercise reader
  * User supplies the question manually. No Khan page scraping, DOM inspection,
  * answer selection, submission, or assessment completion.
  */
@@ -41,6 +41,7 @@
   <main>
    <div class="state" id="status">Pronto. Insira uma questão para receber uma resolução explicada e conferida.</div>
    <textarea id="question" placeholder="Digite sua questão ou cole o enunciado que você tem autorização para usar…"></textarea>
+   <button class="primary" id="auto">INICIAR LEITURA AUTOMÁTICA</button>
    <button class="primary" id="solve">RESOLVER E CONFERIR</button>
    <div class="result" id="result" hidden></div>
    <details><summary>CONFIGURAÇÕES DA IA</summary>
@@ -48,7 +49,7 @@
     <label>Modelo</label><input id="model" value="openrouter/free">
    </details>
   </main>
-  <div class="foot">NOVA MAX 3.0 · BLACK / RED · STUDY MODE</div>
+  <div class="foot">NOVA MAX 3.1 · BLACK / RED · STUDY MODE</div>
  </section>`;
  document.documentElement.appendChild(root);
  const $=x=>ui.getElementById(x),panel=$('panel'),launcher=$('launcher');
@@ -56,6 +57,23 @@
  $('min').onclick=()=>{panel.hidden=true;launcher.hidden=false};
  launcher.onclick=()=>{panel.hidden=false;launcher.hidden=true};launcher.hidden=true;
  const status=t=>$('status').textContent=t;
+ let running=false, observer=null, lastRead='', aborter=null, scanTimer=0;
+ function readExercise(){
+  const selectors=['.perseus-renderer','[data-testid*=question]','[data-testid*=exercise]'];
+  for(const selector of selectors){
+   const nodes=[...document.querySelectorAll(selector)];
+   const texts=nodes.map(n=>(n.innerText||'').trim()).filter(t=>t.length>35&&t.length<6500);
+   if(texts.length){texts.sort((a,b)=>b.length-a.length);return texts[0]}
+  }
+  return '';
+ }
+ function scan(){if(!running)return;const q=readExercise();if(!q||q===lastRead)return;lastRead=q;$('question').value=q;status('Questão lida automaticamente. Preparando a explicação…');$('solve').click()}
+ $('auto').onclick=()=>{
+  if(running){running=false;observer?.disconnect();clearTimeout(scanTimer);aborter?.abort();$('auto').textContent='INICIAR LEITURA AUTOMÁTICA';status('Leitura automática cancelada.');return}
+  running=true;lastRead='';$('auto').textContent='CANCELAR AUTOMAÇÃO';status('Lendo a área de exercício desta página…');scan();
+  observer=new MutationObserver(()=>{clearTimeout(scanTimer);scanTimer=setTimeout(scan,700)});
+  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+ };
  $('solve').onclick=async()=>{
   const question=$('question').value.trim(),key=$('key').value.trim(),model=$('model').value.trim()||'openrouter/free';
   if(!question){status('Digite ou cole uma questão primeiro.');return}
@@ -63,7 +81,7 @@
   $('solve').disabled=true;$('result').hidden=false;$('result').textContent='Resolvendo e verificando…';
   status('A IA está analisando a questão.');
   try{
-   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),25000);
+   aborter=new AbortController();const controller=aborter,timeout=setTimeout(()=>controller.abort(),25000);
    const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{
     method:'POST',signal:controller.signal,
     headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','HTTP-Referer':location.origin,'X-Title':'NOVA MAX Study Companion'},
