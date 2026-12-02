@@ -12,9 +12,9 @@ button.secondary{background:#171316;border:1px solid #49303a;border-radius:9px;p
 .close{background:#191619;border:1px solid #44313a;color:#fff;border-radius:8px;padding:6px 10px}
 .small{font-size:9px;color:#888;line-height:1.4}.hidden{display:none!important}
 </style>
-<button class="launcher" id="open">N<span style="color:#ff3158">E</span></button>
+<button class="launcher" id="open" aria-label="Abrir NOVA ESTUDOS"><img alt="" src="https://raw.githubusercontent.com/xsystemxxxx-prog/NOVA-ESTUDOS-/main/assets/nova-estudos-logo.svg" style="width:100%;height:100%;object-fit:contain;border-radius:50%"></button>
 <section class="panel" id="panel">
-<header id="drag"><div><div class="brand">NOVA <em>ESTUDOS</em></div><div class="sub">STUDY COMPANION · RED NEON</div></div><button class="close" id="close">×</button></header>
+<header id="drag"><div><div style="display:flex;align-items:center;gap:8px"><img alt="" src="https://raw.githubusercontent.com/xsystemxxxx-prog/NOVA-ESTUDOS-/main/assets/nova-estudos-logo.svg" style="width:36px;height:36px;object-fit:contain"><div><div class="brand">NOVA <em>ESTUDOS</em></div><div class="sub">STUDY COMPANION · RED NEON</div></div></div><div class="sub">STUDY COMPANION · RED NEON</div></div><button class="close" id="close">×</button></header>
 <main>
 <div class="status" id="status">Inicializado. Inicie a leitura da questão visível.</div>
 <div class="row"><button class="action" id="read">INICIAR LEITURA</button><button class="secondary" id="stop">PARAR</button></div>
