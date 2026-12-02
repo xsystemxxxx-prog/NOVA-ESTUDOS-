@@ -7,7 +7,7 @@
   'use strict';
   // Remove versões anteriores para impedir painéis duplicados.
   ['nova-estudos-v5','nova-max-root'].forEach(id => document.getElementById(id)?.remove());
-  ['nova-estudos-v5-page-css','nova4-page-css','nova-max-css'].forEach(id => document.getElementById(id)?.remove());
+  ['nova-estudos-v5-page-css','nova-max-css'].forEach(id => document.getElementById(id)?.remove());
   const ID = 'nova-max-root';
   if (document.getElementById(ID)) { document.getElementById(ID).remove(); document.getElementById('nova-max-css')?.remove(); return; }
   const root = document.createElement('div'); root.id = ID;
@@ -46,7 +46,8 @@
     <section class="card"><div class="cap">MODO DE ESTUDO</div>
      <label class="row"><span><b>Detecção automática</b><small>Identifica quando uma nova questão aparece</small></span><input id="detect" type="checkbox" checked></label>
      <label class="row"><span><b>Resolver automaticamente com IA</b><small>Consulta o tutor assim que detectar uma questão</small></span><input id="auto" type="checkbox"></label>
-     <label class="row"><span><b>Modo foco</b><small>Oculta distrações e players visualmente</small></span><input id="focus" type="checkbox"></label>
+     <label class="row"><span><b>Modo foco</b><small>Aplica visual escuro e reduz distrações</small></span><input id="focus" type="checkbox"></label>
+     <label class="row"><span><b>Ocultar vídeos</b><small>Oculta players visualmente; não registra conclusão</small></span><input id="hideVideos" type="checkbox"></label>
     </section>
     <section class="card"><div class="cap">CONEXÃO DE INTELIGÊNCIA ARTIFICIAL</div>
      <label class="note">Chave OpenRouter (fica apenas nesta aba)</label><input id="key" type="password" placeholder="sk-or-v1-..." autocomplete="off">
@@ -57,7 +58,7 @@
      <div class="note">A IA pode errar. Confira a resolução. O NOVA MAX não seleciona alternativas, não envia respostas e não conclui atividades no seu lugar.</div>
     </section>
     <section class="card"><div class="cap">CONTROLES RÁPIDOS</div><div class="actions"><button class="btn" id="top">Ir ao topo</button><button class="btn" id="restore">Restaurar página</button></div></section>
-   </main><footer>NOVA MAX · v1.0 · BLACK / RED</footer>
+   </main><footer>NOVA MAX · v2.0 · BLACK / RED</footer>
   </section>`;
   document.documentElement.appendChild(root);
   const $=id=>ui.getElementById(id), panel=$('panel'), fab=$('fab');
@@ -65,7 +66,8 @@
   const pageStyle=document.createElement('style');pageStyle.id='nova-max-css';
   pageStyle.textContent=`
    html.nova-max-focus body{background:#080808!important;color:#eee!important}
-   html.nova-max-focus body :is(aside,[role=complementary],video,iframe[src*=youtube],iframe[src*=vimeo]){display:none!important}
+   html.nova-max-focus body :is(aside,[role=complementary]){display:none!important}
+   html.nova-max-hide-videos body :is(video,iframe[src*=youtube],iframe[src*=vimeo],[data-testid*=video]){display:none!important}
    html.nova-max-focus body :is(button,[role=button]){border-color:#8b1b2b!important}
    html.nova-max-focus body a{color:#ff4058!important}
    html.nova-max-focus body :is(main,section,article,[role=main]){background-color:#0b0b0b!important;color:#eee!important}
@@ -73,32 +75,35 @@
   document.head.appendChild(pageStyle);
   const collapse=()=>{panel.hidden=true;fab.hidden=false};$('min').onclick=collapse;fab.onclick=()=>{panel.hidden=false;fab.hidden=true};fab.hidden=true;
   $('focus').onchange=()=>document.documentElement.classList.toggle('nova-max-focus',$('focus').checked);
-  $('restore').onclick=()=>{document.documentElement.classList.remove('nova-max-focus');$('focus').checked=false};
+  $('hideVideos').onchange=()=>document.documentElement.classList.toggle('nova-max-hide-videos',$('hideVideos').checked);
+  $('restore').onclick=()=>{document.documentElement.classList.remove('nova-max-focus','nova-max-hide-videos');$('focus').checked=false;$('hideVideos').checked=false};
   $('top').onclick=()=>scrollTo({top:0,behavior:'smooth'});
   function getQuestion(){
    const selected=String(getSelection?.()||'').trim();if(selected.length>15)return selected.slice(0,7000);
    const sels=['.perseus-renderer','[data-testid*=question]','[data-testid*=exercise]','main [role=main]','main'];
-   const vals=[];for(const s of sels){document.querySelectorAll(s).forEach(e=>{const t=(e.innerText||'').trim();if(t.length>45&&t.length<7000&&!vals.includes(t)&&!/^([A-D]|[1-5])\\s*\\n/.test(t))vals.push(t)});if(vals.length)break;}
+   const vals=[];for(const s of sels){document.querySelectorAll(s).forEach(e=>{const t=(e.innerText||'').trim();if(t.length>45&&t.length<7000&&!vals.includes(t)&&!/^([A-D]|[1-5])\\s*\\n/.test(t)&&!/(pular vídeo|assistir vídeo|resumo da aula|dica:)/i.test(t))vals.push(t)});if(vals.length)break;}
    const score=t=>(/[?？]/.test(t)?1000:0)+(/\\b(quanto|quantos|qual|calcule|resolva|determine|em uma|se um|se uma)\\b/i.test(t)?500:0)+Math.min(t.length,1500)/10;
    vals.sort((a,b)=>score(b)-score(a));return(vals[0]||'').slice(0,7000);
   }
   const status=t=>$('status').textContent=t;
+  const answerCache=new Map();
   async function solve(){
    const q=$('question').value.trim()||getQuestion(),key=$('key').value.trim();if(!q){status('Não encontrei a questão. Selecione o enunciado e toque em Capturar.');return}
    $('question').value=q;if(!key){status('Questão capturada. Adicione sua chave OpenRouter.');return}
-   $('solve').disabled=true;$('result').hidden=false;$('result').textContent='Resolvendo e conferindo…';status('Consultando o tutor NOVA MAX.');
+   const cacheKey=q.trim().replace(/\\s+/g,' ').slice(0,1800);if(answerCache.has(cacheKey)){$('result').hidden=false;$('result').textContent=answerCache.get(cacheKey);status('Resolução recuperada do cache desta sessão.');return}
+   $('solve').disabled=true;$('result').hidden=false;$('result').textContent='Resolvendo…';status('Consultando o tutor NOVA MAX.');
    try{
     const prompt='Resolva a questão em português. Mostre dados, método, cálculo passo a passo e resposta final. Para matemática, confira o resultado por um segundo método ou substituição quando possível. Se houver alternativas, explique qual parece correta e por quê. Informe incertezas e dados ausentes; nunca invente. Não afirme certeza absoluta.';
     const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),25000);
     const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',signal:controller.signal,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','HTTP-Referer':location.origin,'X-Title':'NOVA MAX'},body:JSON.stringify({model:$('model').value.trim()||'openrouter/free',temperature:.1,messages:[{role:'system',content:prompt},{role:'user',content:q}]})}).finally(()=>clearTimeout(timeout));
     const data=await response.json();if(!response.ok)throw Error(data?.error?.message||'HTTP '+response.status);
-    const answer=data?.choices?.[0]?.message?.content;if(!answer)throw Error('Resposta vazia da IA');$('result').textContent=answer;status('Resolução pronta. Revise antes de responder na plataforma.');
-   }catch(e){$('result').textContent='';status('Erro: '+(e.message||String(e)))}finally{$('solve').disabled=false}
+    const answer=data?.choices?.[0]?.message?.content;if(!answer)throw Error('Resposta vazia da IA');answerCache.set(cacheKey,answer);$('result').textContent=answer;status('Resolução pronta. Revise antes de responder na plataforma.');
+   }catch(e){$('result').textContent='';status(e.name==='AbortError'?'A IA excedeu 25 segundos. Tente novamente ou escolha outro modelo.':'Erro: '+(e.message||String(e)))}finally{$('solve').disabled=false}
   }
   $('capture').onclick=()=>{const q=getQuestion();$('question').value=q;status(q?'Questão capturada.':'Não encontrei texto; selecione o enunciado na página.')};
   $('solve').onclick=solve;
-  let previous='',timer=0;
-  const inspect=()=>{if(!$('detect').checked)return;const q=getQuestion();if(q.length<30||q===previous)return;previous=q;$('question').value=q;status('Nova questão detectada.');if($('auto').checked)solve()};
+  let previous='',timer=0,solvingSignature='';
+  const inspect=()=>{if(!$('detect').checked)return;const q=getQuestion();if(q.length<30||q===previous)return;previous=q;$('question').value=q;status('Nova questão detectada.');if($('auto').checked&&q!==solvingSignature){solvingSignature=q;solve()}};
   const observer=new MutationObserver(()=>{clearTimeout(timer);timer=setTimeout(inspect,800)});observer.observe(document.body,{subtree:true,childList:true,characterData:true});
   window.addEventListener('pagehide',()=>{observer.disconnect();clearTimeout(timer)},{once:true});
   inspect();
