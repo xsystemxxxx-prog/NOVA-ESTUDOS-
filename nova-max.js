@@ -5,6 +5,9 @@
  */
 (() => {
   'use strict';
+  // Remove versões anteriores para impedir painéis duplicados.
+  ['nova-estudos-v5','nova-max-root'].forEach(id => document.getElementById(id)?.remove());
+  ['nova-estudos-v5-page-css','nova4-page-css','nova-max-css'].forEach(id => document.getElementById(id)?.remove());
   const ID = 'nova-max-root';
   if (document.getElementById(ID)) { document.getElementById(ID).remove(); document.getElementById('nova-max-css')?.remove(); return; }
   const root = document.createElement('div'); root.id = ID;
@@ -73,10 +76,11 @@
   $('restore').onclick=()=>{document.documentElement.classList.remove('nova-max-focus');$('focus').checked=false};
   $('top').onclick=()=>scrollTo({top:0,behavior:'smooth'});
   function getQuestion(){
-   const selected=String(getSelection?.()||'').trim();if(selected.length>8)return selected.slice(0,7000);
+   const selected=String(getSelection?.()||'').trim();if(selected.length>15)return selected.slice(0,7000);
    const sels=['.perseus-renderer','[data-testid*=question]','[data-testid*=exercise]','main [role=main]','main'];
-   const vals=[];for(const s of sels)document.querySelectorAll(s).forEach(e=>{const t=(e.innerText||'').trim();if(t.length>30&&t.length<7000&&!vals.includes(t))vals.push(t)});
-   vals.sort((a,b)=>a.length-b.length);return(vals[0]||'').slice(0,7000);
+   const vals=[];for(const s of sels){document.querySelectorAll(s).forEach(e=>{const t=(e.innerText||'').trim();if(t.length>45&&t.length<7000&&!vals.includes(t)&&!/^([A-D]|[1-5])\\s*\\n/.test(t))vals.push(t)});if(vals.length)break;}
+   const score=t=>(/[?？]/.test(t)?1000:0)+(/\\b(quanto|quantos|qual|calcule|resolva|determine|em uma|se um|se uma)\\b/i.test(t)?500:0)+Math.min(t.length,1500)/10;
+   vals.sort((a,b)=>score(b)-score(a));return(vals[0]||'').slice(0,7000);
   }
   const status=t=>$('status').textContent=t;
   async function solve(){
@@ -85,7 +89,8 @@
    $('solve').disabled=true;$('result').hidden=false;$('result').textContent='Resolvendo e conferindo…';status('Consultando o tutor NOVA MAX.');
    try{
     const prompt='Resolva a questão em português. Mostre dados, método, cálculo passo a passo e resposta final. Para matemática, confira o resultado por um segundo método ou substituição quando possível. Se houver alternativas, explique qual parece correta e por quê. Informe incertezas e dados ausentes; nunca invente. Não afirme certeza absoluta.';
-    const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','HTTP-Referer':location.origin,'X-Title':'NOVA MAX'},body:JSON.stringify({model:$('model').value.trim()||'openrouter/free',temperature:.1,messages:[{role:'system',content:prompt},{role:'user',content:q}]})});
+    const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),25000);
+    const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',signal:controller.signal,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','HTTP-Referer':location.origin,'X-Title':'NOVA MAX'},body:JSON.stringify({model:$('model').value.trim()||'openrouter/free',temperature:.1,messages:[{role:'system',content:prompt},{role:'user',content:q}]})}).finally(()=>clearTimeout(timeout));
     const data=await response.json();if(!response.ok)throw Error(data?.error?.message||'HTTP '+response.status);
     const answer=data?.choices?.[0]?.message?.content;if(!answer)throw Error('Resposta vazia da IA');$('result').textContent=answer;status('Resolução pronta. Revise antes de responder na plataforma.');
    }catch(e){$('result').textContent='';status('Erro: '+(e.message||String(e)))}finally{$('solve').disabled=false}
